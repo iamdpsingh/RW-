@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Research Dossier &amp; Presentation — Prof. Volker Sorge Track</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/vendor/katex.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a href="#main-stage" class="skip-link">Skip to content</a>
+
+  <!-- Minimalist Architectural Top Bar -->
+  <header class="masthead" role="banner">
+    <div class="masthead-left">
+      <button id="sidebar-toggle" class="ghost-icon-btn" aria-label="Toggle document index" title="Toggle Index Sidebar (\)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="15" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      </button>
+      <button id="brand-home" class="wordmark" type="button">
+        <span class="wordmark-kicker">DOSSIER</span>
+        <span class="wordmark-sep">/</span>
+        <span id="header-context-title" class="wordmark-title">STEM Accessibility Research</span>
+      </button>
+    </div>
+
+    <!-- Clean 3-Mode Segmented Control -->
+    <nav class="mode-segmented" aria-label="View Mode">
+      <button type="button" class="seg-btn active" data-mode="index">Overview</button>
+      <button type="button" class="seg-btn" data-mode="document">Document</button>
+      <button type="button" class="seg-btn" data-mode="slides">Presentation</button>
+    </nav>
+
+    <div class="masthead-right">
+      <div id="sync-indicator" class="sync-status" title="Real-time filesystem sync status">
+        <span class="sync-pip"></span>
+        <span id="sync-text">Synced</span>
+      </div>
+
+      <button id="open-search-btn" class="toolbar-btn" title="Search all documents (⌘K)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7.5" />
+          <line x1="20" y1="20" x2="16.35" y2="16.35" />
+        </svg>
+        <span>Search</span>
+        <kbd>⌘K</kbd>
+      </button>
+
+      <button id="narrate-top-btn" class="toolbar-btn" title="Narrate with Neural Voice / VoiceStudio">
+        <span id="narrate-top-label">Narrate</span>
+      </button>
+
+      <button id="mic-top-btn" class="toolbar-btn" title="OpenWhispr Voice Command &amp; Dictation" aria-pressed="false">
+        <span class="mic-dot" id="mic-dot"></span>
+        <span id="mic-top-label">Voice</span>
+      </button>
+
+      <button id="edit-current-btn" class="toolbar-btn" title="Edit or create markdown file">
+        <span id="edit-btn-label">New .md</span>
+      </button>
+
+      <!-- Clean 1-Click Theme Switcher: Dark | High Contrast | Light -->
+      <div class="theme-segmented" role="group" aria-label="Color Theme">
+        <button type="button" class="theme-chip active" data-set-theme="dark" title="Deep Dark Theme">Dark</button>
+        <button type="button" class="theme-chip" data-set-theme="contrast" title="WCAG AAA High Contrast">High Contrast</button>
+        <button type="button" class="theme-chip" data-set-theme="light" title="Editorial Light Theme">Light</button>
+      </div>
+
+      <!-- Tucked Display & Accessibility Popover -->
+      <div class="popover-anchor">
+        <button id="display-menu-btn" class="toolbar-btn" aria-expanded="false" aria-haspopup="true" title="Typography, Audio &amp; Fullscreen">
+          <span>Aa</span>
+        </button>
+        <div id="display-popover" class="display-popover" hidden>
+          <div class="popover-group">
+            <div class="popover-label">Type Scale</div>
+            <div class="scale-row">
+              <button type="button" id="font-dec" class="scale-btn">A−</button>
+              <span id="font-scale-readout" class="scale-val">100%</span>
+              <button type="button" id="font-inc" class="scale-btn">A+</button>
+            </div>
+          </div>
+          <div class="popover-group">
+            <div class="popover-label">VoiceStudio &amp; OpenWhispr Engine</div>
+            <select id="voice-persona-select" class="voice-select" aria-label="Select neural voice persona"></select>
+            <input id="voicestudio-url-input" class="voice-url-input" type="text" value="http://127.0.0.1:3900" placeholder="VoiceStudio URL (:3900)" aria-label="VoiceStudio local server URL" />
+            <div id="voice-engine-badge" class="voice-engine-status">Checking VoiceStudio :3900…</div>
+          </div>
+          <div class="popover-group">
+            <div class="popover-label">Stage</div>
+            <button type="button" id="tts-btn" class="popover-action-btn">Start Neural Narration</button>
+            <button type="button" id="fullscreen-btn" class="popover-action-btn">Enter Fullscreen (F)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Workspace Layout -->
+  <div id="workspace-grid" class="workspace-grid mode-index">
+    <!-- Left Rail: Numbered Monograph Index -->
+    <aside id="left-rail" class="left-rail" aria-label="Workspace Documents">
+      <div class="rail-inner">
+        <div class="rail-section-head">
+          <span>MONOGRAPHS</span>
+          <span id="rail-doc-count">0</span>
+        </div>
+        <nav id="rail-doc-list" class="rail-doc-list"></nav>
+
+        <div class="rail-footer">
+          <button type="button" id="rail-new-doc" class="rail-new-btn">+ Add Markdown File</button>
+          <div class="rail-path" id="workspace-path-display"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main id="main-stage" class="main-stage" tabindex="-1">
+      <!-- MODE 1: Editorial Monograph Overview -->
+      <section id="view-index" class="view-index">
+        <div class="editorial-header">
+          <div class="kicker-line">RESEARCH &amp; ENGINEERING DOSSIER — PROF. VOLKER SORGE TRACK</div>
+          <h1 class="serif-display">Accessible STEM &amp; Document Intelligence</h1>
+          <p class="editorial-lede">
+            Deep technical specifications, neuro-symbolic system architectures, and assistive web standards
+            integrating W3C MathML 4, <code>Speech Rule Engine</code>, <code>MathJax</code>, and <code>DIAGcess</code>.
+          </p>
+          <div id="editorial-meta-bar" class="editorial-meta-bar"></div>
+        </div>
+
+        <div class="dossier-table-head">
+          <span class="col-num">NO.</span>
+          <span class="col-title">DOCUMENT &amp; ARCHITECTURAL SCOPE</span>
+          <span class="col-file">SOURCE FILE</span>
+          <span class="col-action">VIEW</span>
+        </div>
+        <div id="dossier-rows" class="dossier-rows"></div>
+      </section>
+
+      <!-- MODE 2: Long-Form Technical Document View -->
+      <section id="view-document" class="view-document" hidden>
+        <div class="paper-sheet">
+          <header id="doc-sheet-header" class="doc-sheet-header"></header>
+          <div id="markdown-body" class="markdown-body"></div>
+          <footer id="doc-sheet-footer" class="doc-sheet-footer"></footer>
+        </div>
+      </section>
+
+      <!-- MODE 3: Executive 16:9 Slide Deck Presentation View -->
+      <section id="view-slides" class="view-slides" hidden>
+        <div class="deck-viewport">
+          <div id="slide-frame" class="slide-frame" aria-live="polite">
+            <div class="slide-topbar">
+              <span id="slide-doc-kicker" class="slide-kicker"></span>
+              <span id="slide-counter" class="slide-counter">01 / 01</span>
+            </div>
+            <div id="slide-content" class="slide-content markdown-body"></div>
+          </div>
+
+          <!-- Slide Deck Controls & Progress Scrubber -->
+          <div class="deck-controls">
+            <div class="deck-nav-left">
+              <select id="deck-doc-switcher" class="deck-doc-select" aria-label="Select presentation document"></select>
+            </div>
+            <div id="deck-dots" class="deck-dots" role="tablist" aria-label="Slide navigation"></div>
+            <div class="deck-nav-right">
+              <button type="button" id="slide-prev" class="deck-btn" title="Previous slide (←)">← Prev</button>
+              <button type="button" id="slide-next" class="deck-btn primary" title="Next slide (→ or Space)">Next →</button>
+              <button type="button" id="deck-fullscreen" class="deck-btn" title="Fullscreen presentation (F)">Fullscreen</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Rail: Clean Section Outline (Document Mode Only) -->
+    <aside id="right-rail" class="right-rail" aria-label="Document Outline" hidden>
+      <div class="outline-box">
+        <div class="outline-head">CONTENTS</div>
+        <nav id="toc-list" class="toc-list"></nav>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Search Command Palette (Cmd+K) -->
+  <div id="search-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Search dossier" hidden>
+    <div class="palette-box">
+      <div class="palette-input-bar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7.5" />
+          <line x1="20" y1="20" x2="16.35" y2="16.35" />
+        </svg>
+        <input id="search-input" type="search" placeholder="Find sections, equations, tech stack, evaluation metrics…" autocomplete="off" />
+        <button id="close-search-btn" class="esc-tag" type="button">ESC</button>
+      </div>
+      <div id="search-results" class="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Clean Markdown Source Editor Modal -->
+  <div id="editor-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Markdown source editor" hidden>
+    <div class="editor-box">
+      <div class="editor-topbar">
+        <span id="editor-modal-title" class="editor-title">Edit Source</span>
+        <div class="editor-btns">
+          <button id="editor-dictate-btn" type="button" class="toolbar-btn" title="Dictate markdown at cursor (OpenWhispr / Local Whisper)">Dictate Mic</button>
+          <button id="cancel-editor-btn" type="button" class="toolbar-btn">Cancel</button>
+          <button id="save-editor-btn" type="button" class="toolbar-btn solid">Save .md</button>
+        </div>
+      </div>
+      <div class="editor-body">
+        <div class="editor-field-row">
+          <label for="editor-filename">PATH</label>
+          <input id="editor-filename" type="text" placeholder="05_Pitch_Notes.md" />
+        </div>
+        <textarea id="editor-textarea" spellcheck="false" aria-label="Markdown content"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Architecture Schematic Lightbox -->
+  <div id="diagram-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Architecture schematic zoom" hidden>
+    <div class="schematic-box">
+      <div class="schematic-topbar">
+        <span class="schematic-title">Architecture Schematic</span>
+        <div class="schematic-controls">
+          <button id="diag-zoom-out" type="button" class="toolbar-btn">−</button>
+          <button id="diag-zoom-reset" type="button" class="toolbar-btn">100%</button>
+          <button id="diag-zoom-in" type="button" class="toolbar-btn">+</button>
+          <button id="close-diagram-btn" type="button" class="toolbar-btn solid">Close</button>
+        </div>
+      </div>
+      <div id="diagram-modal-canvas" class="schematic-canvas"></div>
+    </div>
+  </div>
+
+  <!-- Floating Studio Neural Voice Player Dock -->
+  <div id="voice-dock" class="voice-dock" role="region" aria-label="Neural Voice Narration Player" hidden>
+    <div class="voice-dock-meta">
+      <span class="voice-wave" id="voice-wave"></span>
+      <div class="voice-dock-text">
+        <span id="voice-dock-engine" class="voice-dock-engine">24kHz Neural Voice · SRE Active</span>
+        <span id="voice-dock-caption" class="voice-dock-caption">Preparing neural audio…</span>
+      </div>
+    </div>
+    <div class="voice-dock-controls">
+      <button type="button" id="voice-prev-seg" class="toolbar-btn" title="Previous paragraph">←</button>
+      <button type="button" id="voice-play-pause" class="toolbar-btn solid" title="Pause or resume narration">Pause</button>
+      <button type="button" id="voice-next-seg" class="toolbar-btn" title="Next paragraph">→</button>
+      <select id="voice-rate-select" class="voice-rate-select" aria-label="Narration playback speed">
+        <option value="0.9">0.9×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="1.15">1.15×</option>
+        <option value="1.3">1.3×</option>
+      </select>
+      <button type="button" id="voice-stop-btn" class="toolbar-btn" title="Close narrator">✕</button>
+    </div>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <script src="/vendor/marked.js"></script>
+  <script src="/vendor/katex.js"></script>
+  <script src="/vendor/mermaid.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
