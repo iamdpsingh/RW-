@@ -372,4 +372,4 @@ If you tell me which of the 4 projects you want to build first, I can turn this 
 
 \- If your pitch is \*\*soon (\`< 3 weeks\`)\*\* and you want to walk into the meeting with a \*\*live, undeniable working demo running on Prof. Sorge's own example URLs\*\* $\\rightarrow$ \*\*Choose Project 1\*\*.
 
-\- If you want the \*\*deepest PhD-level Multimodal AI + Computer Vision research challenge\*\* $\\rightarrow$ \*\*Choose Project 4\*\*.
+\- If you want the \*\*deepest PhD-level Multimodal AI + Computer Vision research challenge\*\* $\\rightarrow$ \*\*Choose Project 4\*\*.oioioi
