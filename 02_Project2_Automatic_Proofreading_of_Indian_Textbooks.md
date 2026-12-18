@@ -119,8 +119,8 @@ flowchart TD
 
 ### 4.4 Agent 3: Deterministic Neuro-Symbolic Science Verifier (`SymPy` + `Pint` + `RDKit`)
 This is our crown-jewel differentiator that **zero purely LLM-based competitors will have**:
-1. **Algebraic Derivation Step-Equivalence (`latex2sympy2` + `SymPy`):**
-   - In textbook `worked_example` blocks containing sequential equations $E_1, E_2, \dots, E_k$, parses adjacent steps into `SymPy` expressions. Checks whether $E_{t} \equiv E_{t+1}$ under algebraic simplification or substitution of declared givens (`Given: m = 5 kg, a = 2 m/s^2`). If $E_1: 2x - 4 = 10$ and $E_2: 2x = 6$ (transcriber misread `+` as `-` or `14` as `6`), `SymPy` flags an **Algebraic Step Contradiction** with the exact counterfactual discrepancy!
+1. **Algebraic Derivation Step-Equivalence (`latex2sympy2` + `SymPy` with Custom Symbol Isolation):**
+   - In textbook `worked_example` blocks containing sequential equations $E_1, E_2, \dots, E_k$, parses adjacent steps into `SymPy` expressions using an **explicit `local_dict` symbol table** (crucial implementation guard: in raw `SymPy`, `E` defaults to Euler's constant $e$, `I` defaults to $\sqrt{-1}$, and `S`/`N`/`O`/`Q` are built-in objects—which silently corrupts Physics equations like $E = mc^2$ or $I = V/R$ unless isolated!). Checks whether $E_{t} \equiv E_{t+1}$ under algebraic simplification or substitution of declared givens (`Given: m = 5 kg, a = 2 m/s^2`). If $E_1: 2x - 4 = 10$ and $E_2: 2x = 6$, `SymPy` flags an **Algebraic Step Contradiction** with the exact counterfactual discrepancy!
 2. **Physical Dimensional Homogeneity (`Pint`):**
    - Extracts symbol-to-unit bindings from chapter context ($F \to \text{N}$, $m \to \text{kg}$, $v, u \to \text{m/s}$, $a \to \text{m/s}^2$, $t \to \text{s}$, $R \to \Omega$). Verifies every additive term and LHS/RHS of physics equations has identical `[M^a L^b T^c I^d \Theta^e N^f]` dimensions! Catches dropped exponents ($s$ vs $s^2$, $r^2$ vs $r^3$) deterministically.
 3. **Chemical Valency & Stoichiometry Balance (`chempy` / `RDKit`):**
@@ -128,7 +128,7 @@ This is our crown-jewel differentiator that **zero purely LLM-based competitors 
 
 ### 4.5 Agent 4: Accessibility & Speech Rule Engine (`SRE`) Voicing Auditor
 - **Un-Delimited Math Regex + AST Scanner:** Scans plain HTML text nodes outside `<math>` / `\(...\)` for silent math leaks (e.g., `H2SO4`, `x2 + y2`, `10-5 m/s`, `sin θ = 1/2`, Unicode `±`, `×`, `÷`, `√` sitting in raw `<p>` text). Proposes 1-click wrapping into proper LaTeX/MathML!
-- **Headless `speech-rule-engine` Execution:** Passes every formula in the HTML through `sre.toEnriched(mml)` and `sre.toSpeech(mml)`:
+- **Headless `speech-rule-engine` Execution (`SRE 5.0` Locale Gap Awareness):** Passes every formula in the HTML through `sre.toEnriched(mml)` and `sre.toSpeech(mml)` (`hi.json` Hindi mathmap ships natively in SRE 5.0, while **Telugu `te.json` and Marathi `mr.json` do not yet exist in SRE**—so our pipeline validates structural parse trees across all scripts and routes Telugu/Marathi math speech previews through English SRE + `VoiceStudio OmniVoice` cross-lingual prosody, while optionally emitting localized `mathmaps` contributions!):
   - If SRE emits `Error`, unmatched fence roles, or suspicious single-letter concatenation speech (like reading `Joule` as `"J times o times u times l times e"`), it flags an **Accessibility Voicing Defect**.
 - **Structural HTML WCAG Check (`axe-core`):** Audits `<table>` header scopes, broken list hierarchies, heading skips, and missing `<img alt="...">`.
 
@@ -138,10 +138,10 @@ For each passage $s_i$, let $\mathbf{e}_i \in \mathbb{R}^d$ be the vector of age
 2. **Context-Aware Semantic Impact Multiplier $I(s_i) \in [1.0, 10.0]$:**
    $$I(s_i) = W_{\text{error\_type}}(s_i) \times M_{\text{section\_role}}(s_i)$$
    where $M_{\text{section\_role}} = 1.5$ for `definition` / `theorem_law` / `exam_question`, $1.2$ for `worked_example`, and $0.6$ for `preface` / `narrative`.
-3. **Split Conformal Auto-Accept Guarantee:**
-   On a held-out calibration set $\mathcal{D}_{\text{cal}}$ of human-audited textbook passages, we compute the conformal threshold $\hat{\tau}_{\alpha}$ via **Conformal Risk Control** (Angelopoulos et al.) such that the expected fraction of high-impact errors ($I \ge 6$) inside the **`GREEN (Auto-Accept)`** set satisfies:
+3. **Chapter-Stratified Split Conformal Auto-Accept Guarantee:**
+   On a held-out **subject- & chapter-stratified** calibration set $\mathcal{D}_{\text{cal}}$ of human-audited textbook passages (preventing distribution drift between Physics, Chemistry, and Algebra chapters), we compute the conformal threshold $\hat{\tau}_{\alpha}$ via **Conformal Risk Control** (Angelopoulos et al.) such that the expected fraction of high-impact errors ($I \ge 6$) inside the **`GREEN (Auto-Accept)`** set satisfies:
    $$\mathbb{E}\left[ \text{CriticalErrorRate}(\{ s : \text{Risk}(s) \le \hat{\tau}_{\alpha} \}) \right] \le \alpha \quad (\text{e.g., } \alpha = 0.005)$$
-   **Any passage with a deterministic syntax, `SymPy`/`Pint`/stoichiometry, or SRE error is hard-vetoed from `GREEN` (`Risk` forced to $\ge 90/100$).**
+   **Any passage with a deterministic syntax, `SymPy`/`Pint`/stoichiometry, or SRE error is hard-vetoed from `GREEN` (`Risk` forced to $\ge 90/100$).** We also explicitly tag code-mixed parenthetical glosses (`त्वरण (Acceleration)`, `విద్యుత్ ప్రవాహం (Electric Current)`) with `<span lang="en">` so they aren't falsely flagged as foreign-script OCR errors.
 
 ---
 

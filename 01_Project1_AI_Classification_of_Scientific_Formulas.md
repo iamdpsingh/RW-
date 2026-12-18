@@ -76,7 +76,7 @@ flowchart TD
 
     subgraph Worker["Dedicated Web Worker (Zero Main-Thread Blocking)"]
         T1["Tier-1 Ultra-Fast Cascade (<0.2ms, 350KB WASM)<br/>Explicit Macros (\ce, \pu) + Structural GBDT + Confidence Gate (τ ≥ 0.96)"]
-        T2["Tier-2 SciIntent-Tiny-14M (2.5–5.5ms, 13.8MB INT8 ONNX)<br/>ONNX Runtime Web (WebGPU -> WASM-SIMD Fallback)<br/>Head A: 14-Class Domain | Head B: AST Node BIO-Intent Tagger"]
+        T2["Tier-2 SciIntent-Tiny-14M (2.5–5.5ms, 13.8MB INT8 ONNX)<br/>ONNX Runtime Web (WebGPU -> WASM-SIMD Fallback)<br/>Head A: 18-Class Domain | Head B: AST Node BIO-Intent Tagger"]
         CALIB["Temperature-Scaled Confidence & Bayesian Page-Prior Fusion"]
     end
 
@@ -123,8 +123,9 @@ flowchart TD
    - `chem.ions_electrochemistry` ($\text{SO}_4^{2-}$, $\text{Fe}^{3+}$, oxidation states, half-reactions)
    - `chem.physical_equilibrium` ($K_a$, $\text{pH}$, $[\text{H}^+]$ molar concentration, $\rightleftharpoons$ reversible reactions, Nernst/Arrhenius hybrid formulas)
 4. **Other STEM (`other_stem`)**
-   - `bio.genetics_biochem` (ATP $\to$ ADP + $\text{P}_i$, Hardy-Weinberg $p^2 + 2pq + q^2 = 1$)
-   - `cs.complexity_automata` ($\mathcal{O}(n \log n)$, grammar productions $S \to aSb$)
+   - `bio.genetics_biochem` (ATP $\to$ ADP + $\text{P}_i$, Hardy-Weinberg $p^2 + 2pq + q^2 = 1$, enzyme kinetics)
+   - `cs.complexity_automata` ($\mathcal{O}(n \log n)$, grammar productions $S \to aSb$, formal verification)
+   - `earth.environmental_chem` (atmospheric reactions, mineral formulas, radiometric dating)
 
 ### 4.2 Sub-Expression AST Node Tags (Head B — Direct W3C MathML 4 `intent` & SRE Mapping)
 | AST Sub-Node Tag | Injected MathML 4 / SRE Attribute | Voicing Transformation Example |
@@ -206,19 +207,21 @@ Here is the exact client-side TypeScript architecture showing how `SciIntent-Cli
 
 ```typescript
 // sci-intent-mathjax-plugin.ts
-// Hooks into MathJax renderActions BEFORE SRE semantic enrichment (priority 145 < enrich 150)
+// Hooks into MathJax renderActions using retry-promise suspension BEFORE SRE semantic enrichment
+
+import { mathjax } from 'mathjax-full/js/mathjax.js';
 
 interface ASTIntentPrediction {
-  nodePath: string;          // XPath / child-index path in Presentation MathML
+  nodePath: string;          // Child-index path in Presentation MathML MmlNode tree
   intent: string;            // W3C MathML 4 intent, e.g. ":chemical-formula", ":unit"
-  sreRoleOverride?: string;  // Optional data-semantic-role hint
+  sreRoleOverride?: string;  // Maps to SRE SemanticRole (e.g., "unit", "chemistry")
   confidence: number;
 }
 
 interface FormulaClassificationResult {
   coarseDomain: 'math' | 'physics' | 'chem' | 'other_stem';
   fineDomain: string;
-  sreConfig: { domain: 'clearspeak' | 'mathspeak'; style: string; locale: string };
+  sreConfig: { domain: 'clearspeak' | 'mathspeak' | 'default'; style: string; locale: string };
   nodeIntents: ASTIntentPrediction[];
   confidence: number;
   tierUsed: 1 | 2;
@@ -226,26 +229,41 @@ interface FormulaClassificationResult {
 }
 
 export function registerSciIntentPlugin(MathJax: any, workerClient: SciIntentWorkerClient) {
-  // Priority 145 runs after Compile (100) and Typeset, right BEFORE SRE Enrich / Explorer (150+)
+  // MathJax renderActions are synchronous unless suspended via mathjax.handleRetriesFor().
+  // Priority 145 runs after Compile (100) and Typeset, right BEFORE SRE Enrich / Explorer (150+).
+  const pendingCache = new Map<string, FormulaClassificationResult>();
+
   MathJax.startup.extendHandler((handler: any) => {
     handler.documentClass.OPTIONS.renderActions.sciIntentClassify = [
       145,
-      async (doc: any) => {
-        const batchPayload = extractPageFormulasWithDOMContext(Array.from(doc.math));
-        const predictions = await workerClient.classifyBatch(batchPayload, document.title);
-        applySemanticIntentsAndConfigureSRE(Array.from(doc.math), predictions);
+      (doc: any) => {
+        const items = Array.from(doc.math) as any[];
+        const missing = items.filter((m) => !pendingCache.has(m.math + '::' + m.start?.node?.textContent));
+        if (missing.length > 0) {
+          const payload = extractPageFormulasWithDOMContext(missing);
+          const retryPromise = workerClient.classifyBatch(payload, document.title).then((preds) => {
+            missing.forEach((m, i) => pendingCache.set(m.math + '::' + m.start?.node?.textContent, preds[i]));
+          });
+          mathjax.handleRetriesFor(() => { throw retryPromise; });
+        }
+        const resolved = items.map((m) => pendingCache.get(m.math + '::' + m.start?.node?.textContent)!);
+        applySemanticIntentsAndConfigureSRE(items, resolved);
       },
-      async (math: any, doc: any) => {
-        const singlePayload = extractPageFormulasWithDOMContext([math]);
-        const [pred] = await workerClient.classifyBatch(singlePayload, document.title);
-        applySemanticIntentsAndConfigureSRE([math], [pred]);
+      (math: any, doc: any) => {
+        const key = math.math + '::' + math.start?.node?.textContent;
+        if (!pendingCache.has(key)) {
+          const retryPromise = workerClient.classifyBatch(extractPageFormulasWithDOMContext([math]), document.title)
+            .then(([pred]) => pendingCache.set(key, pred));
+          mathjax.handleRetriesFor(() => { throw retryPromise; });
+        }
+        applySemanticIntentsAndConfigureSRE([math], [pendingCache.get(key)!]);
       }
     ];
     return handler;
   });
 }
 
-function extract DOMContextWindow(element: HTMLElement, maxWords = 24) {
+function extractDOMContextWindow(element: HTMLElement, maxWords = 24) {
   const block = element.closest('p, li, td, dd, div.para') || element.parentElement;
   const heading = findNearestPrecedingHeading(element)?.textContent?.trim() ?? '';
   // Extract +/- 24 words around the formula span while replacing sibling math spans with [MATH_SIB]
@@ -282,13 +300,24 @@ function applySemanticIntentsAndConfigureSRE(
 }
 ```
 
-### Dynamic Speech Rule Engine (`speech-rule-engine`) Voicing Adapter
-When generating speech strings via SRE (`sre.toSpeech(mml)` or MathJax's `a11y/sre` module), our Speech Dispatcher maps `fineDomain` + `intent` to SRE's exact rule sets and styles:
-- **`math.linear_algebra`**: `domain: 'clearspeak'`, `style: 'Matrix_SpeakColNum:Determinant'` (`|A|` $\rightarrow$ *"the determinant of A"*, `LU` $\rightarrow$ *"L U"*).
-- **`math.calculus_analysis` / `math.algebra`**: `domain: 'clearspeak'`, `style: 'Auto'` (conversational fractions, powers, integrals).
-- **`math.logic_set_theory`**: `domain: 'clearspeak'`, `style: 'SetMemberSymbol_Belongs:Implies_Implies'` (`A \to B` $\rightarrow$ *"A implies B"*).
-- **`chem.*`**: Triggers SRE chemistry enrichment rules + chemical nomenclature dictionary + stoichiometry voicing (`2H_2 + O_2 -> 2H_2O` $\rightarrow$ *"2 H 2 plus O 2 yields 2 H 2 O"*, `[H^+]` $\rightarrow$ *"molar concentration of H plus"*).
-- **`physics.units_dimensions` / `PHYS_UNIT_EXPR`**: Normalizes multi-character unit tokens (`Joule`, `N.m`, `kg.m/s^2`, `Hz`, `Pa`, `eV`) into `<mi mathvariant="normal" data-semantic-role="unit">` + unit lexicon expansion so `\(Joule (J) = N.m\)` on `sklkarn.github.io/alphysi` voices naturally as **"Joule, open paren J close paren, equals Newton meter"** instead of spelling out *"J times o times u times l times e"*!
+### Verified Empirical Gap in `speech-rule-engine` (`5.0.0-rc.5`) & Our Exact Adapter
+We executed `speech-rule-engine 5.0.0-rc.5` directly against raw MathML from the prompt URLs (`domain: 'clearspeak'`, `style: 'default'`) and observed three real failures:
+- `<msub><mi>H</mi><mn>2</mn></msub><mi>O</mi>` voices as **"H sub 2 of O"** (misinterpreting `H_2` as a function applied to `O`!).
+- `<mi>J</mi><mi>o</mi><mi>u</mi><mi>l</mi><mi>e</mi><mo>(</mo><mi>J</mi><mo>)</mo><mo>=</mo><mi>N</mi><mo>.</mo><mi>m</mi>` (from `sklkarn.github.io/alphysi`) voices as **"J o u l e of J equals N period m"**.
+- `<mi>cos</mi><msup><mn>90</mn><mi>o</mi></msup>` (from `sklkarn.github.io/alphysi`) voices as **"the cosine of 90 to the o-th power"**.
+- Crucially, inspecting SRE `5.0.0-rc.5` source confirms that while `toEnriched()` preserves `intent="..."` attributes, SRE does **not** yet evaluate W3C `intent` attributes during speech generation or ship Chemistry speech rules in `en/rules/`.
+
+Therefore, our Speech Dispatcher bridges BOTH **MathML 4 / MathCAT** (`intent="..."`) AND **SRE 5.0** simultaneously using verified SRE preference strings (`sre --opt`) plus a lightweight custom SRE `SpeechRuleStore`:
+- **`math.linear_algebra`**: `domain: 'clearspeak'`, `style: 'AbsoluteValue_Determinant:Matrix_SpeakColNum:Paren_CoordPoint'` (`|A|` $\rightarrow$ *"the determinant of A"*, `(2,-2,1)` $\rightarrow$ *"the point 2 comma negative 2 comma 1"*).
+- **`math.calculus_analysis` / `math.algebra_number_theory`**: `domain: 'clearspeak'`, `style: 'Paren_Interval:Log_LnAsNaturalLog:ImpliedTimes_Auto'`.
+- **`math.combinatorics_prob_stats`**: `domain: 'clearspeak'`, `style: 'CombinationPermutation_ChoosePermute:VerticalLine_Given'`.
+- **`math.logic_set_theory`**: `domain: 'clearspeak'`, `style: 'SetMemberSymbol_Belongs:VerticalLine_SuchThat:AbsoluteValue_Cardinality'`.
+- **`chem.*`**: Injects `intent=":chemical-formula"` / `:yields` / `:equilibrium` AND registers our custom SRE Chemistry Rule Store so `H_2O` voices as **"H 2 O"** instead of **"H sub 2 of O"**.
+- **`physics.units_dimensions` / `PHYS_UNIT_EXPR`**: Normalizes multi-character unit tokens (`Joule`, `N.m`, `kg.m/s^2`, `Hz`, `Pa`, `eV`) into `<mi mathvariant="normal" data-semantic-role="unit" intent=":unit">` and maps `90^{o}` in trig context to `intent="degrees(90)"` so `\(Joule (J) = N.m\)` voices cleanly as **"Joule, open paren J close paren, equals Newton meter"**!
+
+### Native Browser MathML Core & Manifest V3 Packaging Realities
+- **Native `<math>` Pages (No MathJax):** Chrome, Firefox, and Safari natively render MathML Core `<math>` elements; our browser extension runs a lightweight `MutationObserver` on raw `<math>` nodes as well as MathJax DOMs.
+- **Manifest V3 CSP & Offline WASM Safety:** Chrome MV3 forbids remote code execution and requires `content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }`. Our bundle packages `ort-wasm-simd-threaded.wasm` locally inside the extension and gracefully falls back to single-threaded WASM if host pages lack COOP/COEP headers for `SharedArrayBuffer`.
 
 ---
 

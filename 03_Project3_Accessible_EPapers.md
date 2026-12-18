@@ -64,12 +64,14 @@ flowchart TD
 ## 3. Deep Technical Design of Every Subsystem
 
 ### 3.1 Subsystem 1: Universal E-Paper Ingestion, Tile Stitching & Legacy Font Guard
-1. **Slippy-Map Tile & Area-Map Reconstructor:**
-   - Many Indian e-paper portals render pages via Leaflet/OpenSeadragon $256 \times 256$ tile grids (`page_{p}_z{zoom}_x{i}_y{j}.webp`) alongside an optional JSON/`<map><area coords="...">` hotspot manifest.
-   - Our ingestion module fetches highest-zoom tiles ($Z_{\max} \approx 300\text{ DPI}$), stitches them seamlessly via OpenCV (`cv2`), and **harvests any existing publisher `<area>` polygon coordinates as weak structural priors** (boosting article boundary precision when present, while never depending on them!).
+1. **Slippy-Map Tile, SPA & Session-Respecting Ingestion:**
+   - As verified in our live DOM audit, `epaper.hindustantimes.com` hydrates asynchronously via JS (`0` SSR headings) and `bhaskar.com/epaper` is login-gated. `SamacharAccess` supports **two sanctioned ingestion paths**: (a) Playwright headless page-manifest/tile reconstruction on open public editions or uploaded print PDFs, and (b) a **Browser Extension DOM/Canvas Bridge ("Bring Your Own Session")** that converts whichever e-paper page the visually impaired subscriber already opened in their browser without ever bypassing publisher authentication!
+   - Fetches highest-zoom $256 \times 256$ tiles ($Z_{\max} \approx 300\text{ DPI}$), stitches them seamlessly via OpenCV (`cv2`), and **harvests any existing publisher `<area>` polygon coordinates as weak structural priors** (boosting article boundary precision when present, while never depending on them!).
 2. **PDF Legacy-Font Trap Avoidance:**
    - When given a newspaper PDF, naive PDF text extractors (`pdfplumber`/`PyMuPDF` `get_text()`) extract **corrupted mojibake** if the publisher embedded legacy glyph-mapped Hindi (`Chanakya`, `Kruti Dev`) or Telugu (`Eenadu` custom encoding) fonts without valid `ToUnicode` CMaps.
    - Our **CMap Entropy & Unicode Script Validator** tests extracted text tokens first: if valid Unicode ratio $< 0.92$, it **automatically bypasses broken PDF text streams** and rasterizes at 300 DPI directly into the visual OCR pipeline!
+3. **Narrow-Column Indic De-Hyphenation & Special Editions:**
+   - Standard broadsheet columns are only `3.5–4.5 cm` wide, frequently splitting compound Hindi/Telugu words across lines with soft hyphens (`విద్యు-త్`, `अर्थ-व्यवस्था`). A script-aware line-joiner restores intact words before TTS synthesis so screen readers do not pause mid-word, while classifying non-article blocks (`Weather Map`, `Stock Ticker Grid`, `Crossword/Sudoku`) into structured ARIA templates rather than prose.
 
 ### 3.2 Subsystem 2: Indic Broadsheet Layout Parsing (`IndicDLP` + `DocLayout-YOLO`)
 Western layout models trained only on `PubLayNet` (scientific papers) fail miserably on 8-column Indian broadsheets where Devanagari *shirorekha* headlines span 5 columns above an L-shaped story wrapped around a jewelry ad.
