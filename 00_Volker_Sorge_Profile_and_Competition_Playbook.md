@@ -113,7 +113,7 @@ Regardless of whether you pitch **one chosen project** or **present across the t
 1. **Project 1 Blueprint:** `01_Project1_AI_Classification_of_Scientific_Formulas.md`
 2. **Project 2 Blueprint:** `02_Project2_Automatic_Proofreading_of_Indian_Textbooks.md`
 3. **Project 3 Blueprint:** `03_Project3_Accessible_EPapers.md`
-4. **Project 4 Blueprint:** `04_Project4_Conversion_of_Handwritten_Notes.md`
+4. **Project 4 Complete Unabridged Master Handbook (including all 10 Theory Pillars, Proposal, Dual-Factor Study, 12-Q FAQ, 2013–2026 Papers, SOTA + Voice Architecture & 10-URL Forensics):** `04_Master_Project4_InkGraph_A11y_Complete_Handbook.md`
 
 
 ---
@@ -125,6 +125,5 @@ Regardless of whether you pitch **one chosen project** or **present across the t
   2. *Bansal, Balakrishnan, & Sorge (CSUN AT Conference 2021):* **"Evaluating Cognitive Complexity of Algebraic Equations"** — Proves why audio-rendered equation errors create catastrophic cognitive load spikes for blind students.
   3. *Bansal, Kumar, Sorge, & Balakrishnan (DIEMS):* **"Rule based Mathematics and Layout Analysis of PDF"**.
   4. *Garg, Jadhav, Bansal, Sorge, & Balakrishnan (DIEMS):* **"Locating Mathematical Definitions in a Document"** — Validates prioritizing formal definitions and theorems in screen-reader navigation and proofreading triage.
-- **Additional Monographs in Workspace:**
-  5. **Linear Empirical Audit of All 10 Official URLs:** `05_Linear_Forensic_Audit_of_All_10_Official_Example_URLs.md`
-  6. **Global SOTA Literature (2019–2026) & `VoiceStudio` / `OpenWhispr` Architecture:** `06_Global_SOTA_Literature_and_Voice_Architecture_2019_2026.md`
+- **Consolidated Project 4 Compendium:**
+  5. **Complete Unabridged Project 4 (`InkGraph-A11y`) Handbook (Parts I–XIX):** `04_Master_Project4_InkGraph_A11y_Complete_Handbook.md` (consolidates all 20 Project 4, reference paper, global SOTA + `VoiceStudio`/`OpenWhispr`, and 10-URL forensic audit documents into a single canonical volume).
